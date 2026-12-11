@@ -38,3 +38,31 @@ export async function registerUser(
 
   return { user, token };
 }
+
+export async function loginUser(
+  email: string,
+  password: string
+): Promise<AuthResult> {
+  const normalizedEmail = email.trim().toLowerCase();
+  const user = await findUserByEmail(normalizedEmail);
+
+  if (!user) {
+    throw new AppError('Invalid email or password', 401);
+  }
+
+  const isPasswordValid = await bcrypt.compare(password, user.password_hash);
+  if (!isPasswordValid) {
+    throw new AppError('Invalid email or password', 401);
+  }
+
+  const publicUser: PublicUser = {
+    id: user.id,
+    name: user.name,
+    email: user.email,
+    role: user.role,
+    created_at: user.created_at,
+  };
+
+  const token = signToken(publicUser);
+  return { user: publicUser, token };
+}
