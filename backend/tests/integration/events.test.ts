@@ -141,4 +141,129 @@ describe('Events API', () => {
       expect(res.status).toBe(404);
     });
   });
+
+  describe('PUT /api/events/:id', () => {
+    it('allows ADMIN to update an event and adjusts available_seats when total_seats changes', async () => {
+      const adminToken = await getAdminToken();
+
+      const created = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent);
+
+      const eventId: number = created.body.event.id;
+
+      const res = await request(app)
+        .put(`/api/events/${eventId}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          title: 'Rock Night Live - VIP Edition',
+          venue: 'Bhopal Stadium',
+          total_seats: 150,
+          price_cents: 59900,
+        });
+
+      expect(res.status).toBe(200);
+      expect(res.body.event).toMatchObject({
+        id: eventId,
+        title: 'Rock Night Live - VIP Edition',
+        venue: 'Bhopal Stadium',
+        total_seats: 150,
+        available_seats: 150,
+        price_cents: 59900,
+      });
+    });
+
+    it('returns 403 when a regular USER tries to update an event', async () => {
+      const adminToken = await getAdminToken();
+      const userToken = await getUserToken();
+
+      const created = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent);
+
+      const res = await request(app)
+        .put(`/api/events/${created.body.event.id}`)
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ title: 'Hacked Title' });
+
+      expect(res.status).toBe(403);
+    });
+
+    it('returns 404 when updating an event that does not exist', async () => {
+      const adminToken = await getAdminToken();
+
+      const res = await request(app)
+        .put('/api/events/99999')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ title: 'Ghost Event' });
+
+      expect(res.status).toBe(404);
+    });
+
+    it('returns 400 when update payload has invalid values', async () => {
+      const adminToken = await getAdminToken();
+
+      const created = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent);
+
+      const res = await request(app)
+        .put(`/api/events/${created.body.event.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ total_seats: 0, price_cents: -50 });
+
+      expect(res.status).toBe(400);
+    });
+  });
+
+  describe('DELETE /api/events/:id', () => {
+    it('allows ADMIN to delete an event and returns 204', async () => {
+      const adminToken = await getAdminToken();
+
+      const created = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent);
+
+      const eventId: number = created.body.event.id;
+
+      const deleteRes = await request(app)
+        .delete(`/api/events/${eventId}`)
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(deleteRes.status).toBe(204);
+
+      const getRes = await request(app).get(`/api/events/${eventId}`);
+      expect(getRes.status).toBe(404);
+    });
+
+    it('returns 403 when a regular USER tries to delete an event', async () => {
+      const adminToken = await getAdminToken();
+      const userToken = await getUserToken();
+
+      const created = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent);
+
+      const res = await request(app)
+        .delete(`/api/events/${created.body.event.id}`)
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(res.status).toBe(403);
+    });
+
+    it('returns 404 when deleting an event that does not exist', async () => {
+      const adminToken = await getAdminToken();
+
+      const res = await request(app)
+        .delete('/api/events/99999')
+        .set('Authorization', `Bearer ${adminToken}`);
+
+      expect(res.status).toBe(404);
+    });
+  });
 });
