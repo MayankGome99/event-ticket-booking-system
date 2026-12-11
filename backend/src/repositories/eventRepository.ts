@@ -1,11 +1,11 @@
-import { pool } from '../db/pool';
 import type { PoolClient } from 'pg';
-
-
+import { pool } from '../db/pool';
 
 export interface EventRecord {
   id: number;
-  title: string;
+  event_code: string;
+  name: string;
+  category: string;
   description: string;
   venue: string;
   event_date: Date;
@@ -18,7 +18,9 @@ export interface EventRecord {
 }
 
 export interface CreateEventInput {
-  title: string;
+  event_code: string;
+  name: string;
+  category: string;
   description: string;
   venue: string;
   event_date: string;
@@ -28,7 +30,9 @@ export interface CreateEventInput {
 }
 
 export interface UpdateEventRowInput {
-  title: string;
+  event_code: string;
+  name: string;
+  category: string;
   description: string;
   venue: string;
   event_date: string | Date;
@@ -40,13 +44,15 @@ export interface UpdateEventRowInput {
 export async function insertEvent(input: CreateEventInput): Promise<EventRecord> {
   const result = await pool.query<EventRecord>(
     `INSERT INTO events (
-       title, description, venue, event_date,
+       event_code, name, category, description, venue, event_date,
        total_seats, available_seats, price_cents, created_by
      )
-     VALUES ($1, $2, $3, $4, $5, $5, $6, $7)
+     VALUES ($1, $2, $3, $4, $5, $6, $7, $7, $8, $9)
      RETURNING *`,
     [
-      input.title,
+      input.event_code,
+      input.name,
+      input.category,
       input.description,
       input.venue,
       input.event_date,
@@ -77,6 +83,7 @@ export async function findEventById(id: number): Promise<EventRecord | null> {
   );
   return result.rows[0] ?? null;
 }
+
 export async function findEventByIdForUpdate(
   client: PoolClient,
   id: number
@@ -88,7 +95,6 @@ export async function findEventByIdForUpdate(
   return result.rows[0] ?? null;
 }
 
-
 export async function updateEventById(
   client: PoolClient,
   id: number,
@@ -96,18 +102,22 @@ export async function updateEventById(
 ): Promise<EventRecord | null> {
   const result = await client.query<EventRecord>(
     `UPDATE events
-     SET title = $1,
-         description = $2,
-         venue = $3,
-         event_date = $4,
-         total_seats = $5,
-         available_seats = $6,
-         price_cents = $7,
+     SET event_code = $1,
+         name = $2,
+         category = $3,
+         description = $4,
+         venue = $5,
+         event_date = $6,
+         total_seats = $7,
+         available_seats = $8,
+         price_cents = $9,
          updated_at = NOW()
-     WHERE id = $8
+     WHERE id = $10
      RETURNING *`,
     [
-      input.title,
+      input.event_code,
+      input.name,
+      input.category,
       input.description,
       input.venue,
       input.event_date,

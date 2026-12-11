@@ -12,7 +12,9 @@ import {
 } from '../repositories/eventRepository';
 
 export interface UpdateEventInput {
-  title?: string | undefined;
+  event_code?: string | undefined;
+  name?: string | undefined;
+  category?: string | undefined;
   description?: string | undefined;
   venue?: string | undefined;
   event_date?: string | undefined;
@@ -37,7 +39,15 @@ function assertFutureDate(eventDate: string): void {
 
 export async function createEvent(input: CreateEventInput): Promise<EventRecord> {
   assertFutureDate(input.event_date);
-  return insertEvent(input);
+
+  try {
+    return await insertEvent(input);
+  } catch (err) {
+    if (isPgError(err) && err.code === '23505') {
+      throw new AppError('Event code already exists', 409);
+    }
+    throw err;
+  }
 }
 
 export async function listEvents(): Promise<EventRecord[]> {
@@ -83,7 +93,9 @@ export async function updateEvent(
     const newAvailableSeats = newTotalSeats - bookedSeats;
 
     const updated = await updateEventById(client, id, {
-      title: input.title ?? existing.title,
+      event_code: input.event_code ?? existing.event_code,
+      name: input.name ?? existing.name,
+      category: input.category ?? existing.category,
       description: input.description ?? existing.description,
       venue: input.venue ?? existing.venue,
       event_date: input.event_date ?? existing.event_date,
@@ -100,6 +112,9 @@ export async function updateEvent(
     return updated;
   } catch (err) {
     await client.query('ROLLBACK');
+    if (isPgError(err) && err.code === '23505') {
+      throw new AppError('Event code already exists', 409);
+    }
     throw err;
   } finally {
     client.release();

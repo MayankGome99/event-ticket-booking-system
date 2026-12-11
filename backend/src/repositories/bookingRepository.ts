@@ -12,7 +12,7 @@ export interface BookingRecord {
 }
 
 export interface BookingWithEvent extends BookingRecord {
-  event_title: string;
+ event_name: string;
   event_venue: string;
   event_date: Date;
 }
@@ -98,7 +98,7 @@ export async function findBookingsByUserId(
             b.total_price_cents,
             b.status,
             b.created_at,
-            e.title AS event_title,
+            e.name AS event_name,
             e.venue AS event_venue,
             e.event_date AS event_date
      FROM bookings b

@@ -10,7 +10,9 @@ import {
 } from '../services/eventService';
 
 const createEventSchema = z.object({
-  title: z.string().trim().min(1, 'Title is required').max(200),
+  event_code: z.string().trim().min(1, 'Event code is required').max(50),
+  name: z.string().trim().min(1, 'Name is required').max(200),
+  category: z.string().trim().min(1, 'Category is required').max(100),
   description: z.string().trim().optional().default(''),
   venue: z.string().trim().min(1, 'Venue is required').max(200),
   event_date: z
@@ -22,7 +24,9 @@ const createEventSchema = z.object({
 
 const updateEventSchema = z
   .object({
-    title: z.string().trim().min(1, 'Title cannot be empty').max(200).optional(),
+    event_code: z.string().trim().min(1, 'Event code cannot be empty').max(50).optional(),
+    name: z.string().trim().min(1, 'Name cannot be empty').max(200).optional(),
+    category: z.string().trim().min(1, 'Category cannot be empty').max(100).optional(),
     description: z.string().trim().optional(),
     venue: z.string().trim().min(1, 'Venue cannot be empty').max(200).optional(),
     event_date: z
