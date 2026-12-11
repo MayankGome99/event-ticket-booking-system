@@ -1,4 +1,7 @@
 import { pool } from '../db/pool';
+import type { PoolClient } from 'pg';
+
+
 
 export interface EventRecord {
   id: number;
@@ -74,12 +77,24 @@ export async function findEventById(id: number): Promise<EventRecord | null> {
   );
   return result.rows[0] ?? null;
 }
+export async function findEventByIdForUpdate(
+  client: PoolClient,
+  id: number
+): Promise<EventRecord | null> {
+  const result = await client.query<EventRecord>(
+    'SELECT * FROM events WHERE id = $1 FOR UPDATE',
+    [id]
+  );
+  return result.rows[0] ?? null;
+}
+
 
 export async function updateEventById(
+  client: PoolClient,
   id: number,
   input: UpdateEventRowInput
 ): Promise<EventRecord | null> {
-  const result = await pool.query<EventRecord>(
+  const result = await client.query<EventRecord>(
     `UPDATE events
      SET title = $1,
          description = $2,

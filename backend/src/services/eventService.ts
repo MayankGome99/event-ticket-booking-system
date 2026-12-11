@@ -1,8 +1,10 @@
+import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
 import {
   deleteEventById,
   findAllEvents,
   findEventById,
+  findEventByIdForUpdate,
   insertEvent,
   updateEventById,
   type CreateEventInput,
@@ -27,11 +29,16 @@ function isPgError(err: unknown): err is { code: string } {
   );
 }
 
+function assertFutureDate(eventDate: string): void {
+  if (new Date(eventDate).getTime() <= Date.now()) {
+    throw new AppError('Event date must be in the future', 400);
+  }
+}
+
 export async function createEvent(input: CreateEventInput): Promise<EventRecord> {
   assertFutureDate(input.event_date);
   return insertEvent(input);
 }
-
 
 export async function listEvents(): Promise<EventRecord[]> {
   return findAllEvents();
@@ -49,50 +56,55 @@ export async function updateEvent(
   id: number,
   input: UpdateEventInput
 ): Promise<EventRecord> {
-  const existing = await findEventById(id);
-  if (!existing) {
-    throw new AppError('Event not found', 404);
-  }
-    if (input.event_date !== undefined) {
+  if (input.event_date !== undefined) {
     assertFutureDate(input.event_date);
   }
 
+  const client = await pool.connect();
 
-  const bookedSeats = existing.total_seats - existing.available_seats;
-  const newTotalSeats = input.total_seats ?? existing.total_seats;
+  try {
+    await client.query('BEGIN');
 
-  if (newTotalSeats < bookedSeats) {
-    throw new AppError(
-      'Cannot reduce total_seats below already booked seats',
-      400
-    );
+    const existing = await findEventByIdForUpdate(client, id);
+    if (!existing) {
+      throw new AppError('Event not found', 404);
+    }
+
+    const bookedSeats = existing.total_seats - existing.available_seats;
+    const newTotalSeats = input.total_seats ?? existing.total_seats;
+
+    if (newTotalSeats < bookedSeats) {
+      throw new AppError(
+        'Cannot reduce total_seats below already booked seats',
+        400
+      );
+    }
+
+    const newAvailableSeats = newTotalSeats - bookedSeats;
+
+    const updated = await updateEventById(client, id, {
+      title: input.title ?? existing.title,
+      description: input.description ?? existing.description,
+      venue: input.venue ?? existing.venue,
+      event_date: input.event_date ?? existing.event_date,
+      total_seats: newTotalSeats,
+      available_seats: newAvailableSeats,
+      price_cents: input.price_cents ?? existing.price_cents,
+    });
+
+    if (!updated) {
+      throw new AppError('Event not found', 404);
+    }
+
+    await client.query('COMMIT');
+    return updated;
+  } catch (err) {
+    await client.query('ROLLBACK');
+    throw err;
+  } finally {
+    client.release();
   }
-  
-
-  const newAvailableSeats = newTotalSeats - bookedSeats;
-
-  const updated = await updateEventById(id, {
-    title: input.title ?? existing.title,
-    description: input.description ?? existing.description,
-    venue: input.venue ?? existing.venue,
-    event_date: input.event_date ?? existing.event_date,
-    total_seats: newTotalSeats,
-    available_seats: newAvailableSeats,
-    price_cents: input.price_cents ?? existing.price_cents,
-  });
-
-  if (!updated) {
-    throw new AppError('Event not found', 404);
-  }
-
-  return updated;
 }
-function assertFutureDate(eventDate: string): void {
-  if (new Date(eventDate).getTime() <= Date.now()) {
-    throw new AppError('Event date must be in the future', 400);
-  }
-}
-
 
 export async function deleteEvent(id: number): Promise<void> {
   try {
