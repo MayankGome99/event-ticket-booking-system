@@ -1,4 +1,5 @@
 import type { PoolClient } from 'pg';
+import { pool } from '../db/pool';
 
 export interface BookingRecord {
   id: number;
@@ -8,6 +9,12 @@ export interface BookingRecord {
   total_price_cents: number;
   status: 'CONFIRMED' | 'CANCELLED';
   created_at: Date;
+}
+
+export interface BookingWithEvent extends BookingRecord {
+  event_title: string;
+  event_venue: string;
+  event_date: Date;
 }
 
 export interface LockedEventRow {
@@ -44,6 +51,20 @@ export async function decrementEventSeats(
   );
 }
 
+export async function incrementEventSeats(
+  client: PoolClient,
+  eventId: number,
+  seatCount: number
+): Promise<void> {
+  await client.query(
+    `UPDATE events
+     SET available_seats = available_seats + $1,
+         updated_at = NOW()
+     WHERE id = $2`,
+    [seatCount, eventId]
+  );
+}
+
 export async function insertBooking(
   client: PoolClient,
   userId: number,
@@ -61,6 +82,62 @@ export async function insertBooking(
   const booking = result.rows[0];
   if (!booking) {
     throw new Error('Failed to create booking');
+  }
+  return booking;
+}
+
+export async function findBookingsByUserId(
+  userId: number
+): Promise<BookingWithEvent[]> {
+  const result = await pool.query<BookingWithEvent>(
+    `SELECT b.id,
+            b.user_id,
+            b.event_id,
+            b.seat_count,
+            b.total_price_cents,
+            b.status,
+            b.created_at,
+            e.title AS event_title,
+            e.venue AS event_venue,
+            e.event_date AS event_date
+     FROM bookings b
+     JOIN events e ON e.id = b.event_id
+     WHERE b.user_id = $1
+     ORDER BY b.created_at DESC, b.id DESC`,
+    [userId]
+  );
+  return result.rows;
+}
+
+export async function lockBookingForUpdate(
+  client: PoolClient,
+  bookingId: number
+): Promise<BookingRecord | null> {
+  const result = await client.query<BookingRecord>(
+    `SELECT *
+     FROM bookings
+     WHERE id = $1
+     FOR UPDATE`,
+    [bookingId]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function markBookingCancelled(
+  client: PoolClient,
+  bookingId: number
+): Promise<BookingRecord> {
+  const result = await client.query<BookingRecord>(
+    `UPDATE bookings
+     SET status = 'CANCELLED'
+     WHERE id = $1
+     RETURNING *`,
+    [bookingId]
+  );
+
+  const booking = result.rows[0];
+  if (!booking) {
+    throw new Error('Failed to cancel booking');
   }
   return booking;
 }
