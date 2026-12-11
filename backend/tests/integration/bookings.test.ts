@@ -26,13 +26,16 @@ async function registerAndGetToken(name: string, email: string): Promise<string>
 async function createSampleEvent(
   adminToken: string,
   totalSeats = 10,
-  priceCents = 50000
+  priceCents = 50000,
+  eventCode = 'COLD-001'
 ): Promise<number> {
   const res = await request(app)
     .post('/api/events')
     .set('Authorization', `Bearer ${adminToken}`)
     .send({
-      title: 'Coldplay Tribute Night',
+      event_code: eventCode,
+      name: 'Coldplay Tribute Night',
+      category: 'Concert',
       description: 'Live concert',
       venue: 'Indore Arena',
       event_date: '2027-04-20T19:00:00.000Z',
@@ -96,6 +99,27 @@ describe('Bookings API', () => {
         .send({ event_id: 1, seat_count: 0 });
 
       expect(res.status).toBe(400);
+    });
+
+    it('returns 400 when trying to book an event that has already passed', async () => {
+      const adminToken = await getAdminToken();
+      const userToken = await registerAndGetToken('Mayank', 'mayank@example.com');
+      const eventId = await createSampleEvent(adminToken, 10, 10000);
+
+      await pool.query(
+        `UPDATE events SET event_date = '2020-01-01T10:00:00.000Z' WHERE id = $1`,
+        [eventId]
+      );
+
+      const res = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ event_id: eventId, seat_count: 2 });
+
+      expect(res.status).toBe(400);
+
+      const eventRes = await request(app).get(`/api/events/${eventId}`);
+      expect(eventRes.body.event.available_seats).toBe(10);
     });
 
     it('returns 404 when the event does not exist', async () => {
@@ -178,7 +202,7 @@ describe('Bookings API', () => {
         seat_count: 2,
         total_price_cents: 40000,
         status: 'CONFIRMED',
-        event_title: 'Coldplay Tribute Night',
+        event_name: 'Coldplay Tribute Night',
         event_venue: 'Indore Arena',
       });
     });
@@ -260,27 +284,6 @@ describe('Bookings API', () => {
 
       expect(cancelRes.status).toBe(403);
     });
-        it('returns 400 when trying to book an event that has already passed', async () => {
-      const adminToken = await getAdminToken();
-      const userToken = await registerAndGetToken('Mayank', 'mayank@example.com');
-      const eventId = await createSampleEvent(adminToken, 10, 10000);
-
-      await pool.query(
-        `UPDATE events SET event_date = '2020-01-01T10:00:00.000Z' WHERE id = $1`,
-        [eventId]
-      );
-
-      const res = await request(app)
-        .post('/api/bookings')
-        .set('Authorization', `Bearer ${userToken}`)
-        .send({ event_id: eventId, seat_count: 2 });
-
-      expect(res.status).toBe(400);
-
-      const eventRes = await request(app).get(`/api/events/${eventId}`);
-      expect(eventRes.body.event.available_seats).toBe(10);
-    });
-
 
     it('returns 400 when trying to cancel after the event has started', async () => {
       const adminToken = await getAdminToken();
@@ -320,4 +323,3 @@ describe('Bookings API', () => {
     });
   });
 });
-

@@ -6,7 +6,9 @@ import { runMigrations } from '../../src/db/migrate';
 import { seedAdmin } from '../../src/db/seedAdmin';
 
 const sampleEvent = {
-  title: 'Rock Night Live',
+  event_code: 'ROCK-001',
+  name: 'Rock Night Live',
+  category: 'Concert',
   description: 'Outdoor live concert',
   venue: 'Indore Arena',
   event_date: '2027-03-15T19:00:00.000Z',
@@ -56,13 +58,49 @@ describe('Events API', () => {
 
       expect(res.status).toBe(201);
       expect(res.body.event).toMatchObject({
-        title: sampleEvent.title,
+        event_code: sampleEvent.event_code,
+        name: sampleEvent.name,
+        category: sampleEvent.category,
         venue: sampleEvent.venue,
         total_seats: 100,
         available_seats: 100,
         price_cents: 49900,
       });
       expect(res.body.event.id).toBeTypeOf('number');
+    });
+
+    it('returns 409 when creating an event with a duplicate event_code', async () => {
+      const adminToken = await getAdminToken();
+
+      await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent);
+
+      const res = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...sampleEvent, name: 'Different Show Same Code' });
+
+      expect(res.status).toBe(409);
+    });
+
+    it('returns 400 when event_code or category is missing', async () => {
+      const adminToken = await getAdminToken();
+
+      const res = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          name: 'Incomplete Event',
+          description: 'Missing code and category',
+          venue: 'Indore Arena',
+          event_date: '2027-03-15T19:00:00.000Z',
+          total_seats: 50,
+          price_cents: 10000,
+        });
+
+      expect(res.status).toBe(400);
     });
 
     it('returns 403 when a regular USER tries to create an event', async () => {
@@ -96,6 +134,20 @@ describe('Events API', () => {
 
       expect(res.status).toBe(400);
     });
+
+    it('returns 400 when event_date is in the past', async () => {
+      const adminToken = await getAdminToken();
+
+      const res = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          ...sampleEvent,
+          event_date: '2020-01-01T10:00:00.000Z',
+        });
+
+      expect(res.status).toBe(400);
+    });
   });
 
   describe('GET /api/events', () => {
@@ -111,7 +163,9 @@ describe('Events API', () => {
 
       expect(res.status).toBe(200);
       expect(res.body.events).toHaveLength(1);
-      expect(res.body.events[0].title).toBe('Rock Night Live');
+      expect(res.body.events[0].name).toBe('Rock Night Live');
+      expect(res.body.events[0].event_code).toBe('ROCK-001');
+      expect(res.body.events[0].category).toBe('Concert');
     });
   });
 
@@ -130,7 +184,9 @@ describe('Events API', () => {
       expect(res.status).toBe(200);
       expect(res.body.event).toMatchObject({
         id: eventId,
-        title: 'Rock Night Live',
+        event_code: 'ROCK-001',
+        name: 'Rock Night Live',
+        category: 'Concert',
         available_seats: 100,
       });
     });
@@ -157,7 +213,9 @@ describe('Events API', () => {
         .put(`/api/events/${eventId}`)
         .set('Authorization', `Bearer ${adminToken}`)
         .send({
-          title: 'Rock Night Live - VIP Edition',
+          event_code: 'ROCK-VIP',
+          name: 'Rock Night Live - VIP Edition',
+          category: 'Music Festival',
           venue: 'Bhopal Stadium',
           total_seats: 150,
           price_cents: 59900,
@@ -166,12 +224,39 @@ describe('Events API', () => {
       expect(res.status).toBe(200);
       expect(res.body.event).toMatchObject({
         id: eventId,
-        title: 'Rock Night Live - VIP Edition',
+        event_code: 'ROCK-VIP',
+        name: 'Rock Night Live - VIP Edition',
+        category: 'Music Festival',
         venue: 'Bhopal Stadium',
         total_seats: 150,
         available_seats: 150,
         price_cents: 59900,
       });
+    });
+
+    it('returns 409 when updating an event to an existing event_code', async () => {
+      const adminToken = await getAdminToken();
+
+      await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...sampleEvent, event_code: 'ROCK-001' });
+
+      const second = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          ...sampleEvent,
+          name: 'Jazz Evening',
+          event_code: 'JAZZ-002',
+        });
+
+      const res = await request(app)
+        .put(`/api/events/${second.body.event.id}`)
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ event_code: 'ROCK-001' });
+
+      expect(res.status).toBe(409);
     });
 
     it('returns 403 when a regular USER tries to update an event', async () => {
@@ -186,7 +271,7 @@ describe('Events API', () => {
       const res = await request(app)
         .put(`/api/events/${created.body.event.id}`)
         .set('Authorization', `Bearer ${userToken}`)
-        .send({ title: 'Hacked Title' });
+        .send({ name: 'Hacked Name' });
 
       expect(res.status).toBe(403);
     });
@@ -197,7 +282,7 @@ describe('Events API', () => {
       const res = await request(app)
         .put('/api/events/99999')
         .set('Authorization', `Bearer ${adminToken}`)
-        .send({ title: 'Ghost Event' });
+        .send({ name: 'Ghost Event' });
 
       expect(res.status).toBe(404);
     });
@@ -249,6 +334,7 @@ describe('Events API', () => {
       const eventRes = await request(app).get(`/api/events/${eventId}`);
       expect(eventRes.body.event.available_seats).toBe(8);
     });
+
     it('returns 400 when update payload has invalid values', async () => {
       const adminToken = await getAdminToken();
 
@@ -286,19 +372,6 @@ describe('Events API', () => {
       const getRes = await request(app).get(`/api/events/${eventId}`);
       expect(getRes.status).toBe(404);
     });
-        it('returns 400 when event_date is in the past', async () => {
-      const adminToken = await getAdminToken();
-
-      const res = await request(app)
-        .post('/api/events')
-        .set('Authorization', `Bearer ${adminToken}`)
-        .send({
-          ...sampleEvent,
-          event_date: '2020-01-01T10:00:00.000Z',
-        });
-
-      expect(res.status).toBe(400);
-    });
 
     it('returns 403 when a regular USER tries to delete an event', async () => {
       const adminToken = await getAdminToken();
@@ -324,9 +397,6 @@ describe('Events API', () => {
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
-      
     });
   });
 });
-
-
