@@ -1,7 +1,12 @@
 import bcrypt from 'bcryptjs';
 import jwt from 'jsonwebtoken';
 import { AppError } from '../errors/AppError';
-import { createUser, findUserByEmail, type PublicUser } from '../repositories/userRepository';
+import {
+  createUser,
+  findUserByEmail,
+  findUserById,
+  type PublicUser,
+} from '../repositories/userRepository';
 
 export interface AuthResult {
   user: PublicUser;
@@ -65,4 +70,12 @@ export async function loginUser(
 
   const token = signToken(publicUser);
   return { user: publicUser, token };
+}
+
+export async function getCurrentUser(userId: number): Promise<PublicUser> {
+  const user = await findUserById(userId);
+  if (!user) {
+    throw new AppError('User not found', 401);
+  }
+  return user;
 }

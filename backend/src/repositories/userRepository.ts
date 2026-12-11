@@ -19,6 +19,14 @@ export async function findUserByEmail(email: string): Promise<UserRecord | null>
   return result.rows[0] ?? null;
 }
 
+export async function findUserById(id: number): Promise<PublicUser | null> {
+  const result = await pool.query<PublicUser>(
+    'SELECT id, name, email, role, created_at FROM users WHERE id = $1',
+    [id]
+  );
+  return result.rows[0] ?? null;
+}
+
 export async function createUser(
   name: string,
   email: string,

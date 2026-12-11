@@ -1,6 +1,7 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
-import { loginUser, registerUser } from '../services/authService';
+import { AppError } from '../errors/AppError';
+import { getCurrentUser, loginUser, registerUser } from '../services/authService';
 
 const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
@@ -52,6 +53,23 @@ export async function login(
     const { email, password } = parsed.data;
     const result = await loginUser(email, password);
     res.status(200).json(result);
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function me(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    if (!req.user) {
+      throw new AppError('Unauthorized', 401);
+    }
+
+    const user = await getCurrentUser(req.user.userId);
+    res.status(200).json({ user });
   } catch (err) {
     next(err);
   }
