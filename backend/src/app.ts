@@ -1,4 +1,5 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
+import cors from 'cors';
 import authRouter from './routes/authRoutes';
 import eventRouter from './routes/eventRoutes';
 import bookingRouter from './routes/bookingRoutes';
@@ -6,6 +7,11 @@ import { AppError } from './errors/AppError';
 
 const app = express();
 
+app.use(
+  cors({
+    origin: process.env.CORS_ORIGIN ?? 'http://localhost:5173',
+  })
+);
 app.use(express.json());
 
 app.get('/api/health', (_req, res) => {
