@@ -239,6 +239,19 @@ describe('Events API', () => {
       const getRes = await request(app).get(`/api/events/${eventId}`);
       expect(getRes.status).toBe(404);
     });
+        it('returns 400 when event_date is in the past', async () => {
+      const adminToken = await getAdminToken();
+
+      const res = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          ...sampleEvent,
+          event_date: '2020-01-01T10:00:00.000Z',
+        });
+
+      expect(res.status).toBe(400);
+    });
 
     it('returns 403 when a regular USER tries to delete an event', async () => {
       const adminToken = await getAdminToken();

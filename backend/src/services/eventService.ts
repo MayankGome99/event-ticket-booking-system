@@ -28,8 +28,10 @@ function isPgError(err: unknown): err is { code: string } {
 }
 
 export async function createEvent(input: CreateEventInput): Promise<EventRecord> {
+  assertFutureDate(input.event_date);
   return insertEvent(input);
 }
+
 
 export async function listEvents(): Promise<EventRecord[]> {
   return findAllEvents();
@@ -51,6 +53,10 @@ export async function updateEvent(
   if (!existing) {
     throw new AppError('Event not found', 404);
   }
+    if (input.event_date !== undefined) {
+    assertFutureDate(input.event_date);
+  }
+
 
   const bookedSeats = existing.total_seats - existing.available_seats;
   const newTotalSeats = input.total_seats ?? existing.total_seats;
@@ -61,6 +67,7 @@ export async function updateEvent(
       400
     );
   }
+  
 
   const newAvailableSeats = newTotalSeats - bookedSeats;
 
@@ -80,6 +87,12 @@ export async function updateEvent(
 
   return updated;
 }
+function assertFutureDate(eventDate: string): void {
+  if (new Date(eventDate).getTime() <= Date.now()) {
+    throw new AppError('Event date must be in the future', 400);
+  }
+}
+
 
 export async function deleteEvent(id: number): Promise<void> {
   try {

@@ -27,6 +27,10 @@ export async function createBooking(
       throw new AppError('Event not found', 404);
     }
 
+    if (new Date(event.event_date).getTime() <= Date.now()) {
+      throw new AppError('Cannot book tickets for a past event', 400);
+    }
+
     if (event.available_seats < seatCount) {
       throw new AppError('Not enough available seats', 409);
     }

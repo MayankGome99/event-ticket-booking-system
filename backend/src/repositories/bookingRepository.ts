@@ -21,6 +21,7 @@ export interface LockedEventRow {
   id: number;
   available_seats: number;
   price_cents: number;
+  event_date: Date;
 }
 
 export async function lockEventForUpdate(
@@ -28,7 +29,7 @@ export async function lockEventForUpdate(
   eventId: number
 ): Promise<LockedEventRow | null> {
   const result = await client.query<LockedEventRow>(
-    `SELECT id, available_seats, price_cents
+    `SELECT id, available_seats, price_cents, event_date
      FROM events
      WHERE id = $1
      FOR UPDATE`,
@@ -134,6 +135,7 @@ export async function markBookingCancelled(
      RETURNING *`,
     [bookingId]
   );
+  
 
   const booking = result.rows[0];
   if (!booking) {
