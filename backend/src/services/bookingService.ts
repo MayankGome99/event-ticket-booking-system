@@ -84,6 +84,15 @@ export async function cancelBooking(
       throw new AppError('Booking is already cancelled', 409);
     }
 
+    const event = await lockEventForUpdate(client, booking.event_id);
+    if (!event) {
+      throw new AppError('Event not found', 404);
+    }
+
+    if (new Date(event.event_date).getTime() <= Date.now()) {
+      throw new AppError('Cannot cancel booking after the event has started', 400);
+    }
+
     const cancelled = await markBookingCancelled(client, bookingId);
     await incrementEventSeats(client, booking.event_id, booking.seat_count);
 

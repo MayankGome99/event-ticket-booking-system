@@ -106,6 +106,8 @@ export function MyBookingsPage() {
         <div className="stack">
           {bookings.map((booking) => {
             const isConfirmed = booking.status === 'CONFIRMED';
+            const hasStarted = new Date(booking.event_date).getTime() <= Date.now();
+            const canCancel = isConfirmed && !hasStarted;
 
             return (
               <article key={booking.id} className="card stack">
@@ -148,7 +150,7 @@ export function MyBookingsPage() {
                     </span>
                   </div>
 
-                  {isConfirmed && (
+                  {canCancel && (
                     <button
                       type="button"
                       className="btn btn-danger"
