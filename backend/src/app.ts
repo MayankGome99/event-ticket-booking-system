@@ -1,5 +1,6 @@
 import express, { type Request, type Response, type NextFunction } from 'express';
 import authRouter from './routes/authRoutes';
+import eventRouter from './routes/eventRoutes';
 import { AppError } from './errors/AppError';
 
 const app = express();
@@ -11,6 +12,7 @@ app.get('/api/health', (_req, res) => {
 });
 
 app.use('/api/auth', authRouter);
+app.use('/api/events', eventRouter);
 
 app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
   if (err instanceof AppError) {
