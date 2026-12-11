@@ -1,9 +1,23 @@
-import express from 'express';
+import express, { type Request, type Response, type NextFunction } from 'express';
+import authRouter from './routes/authRoutes';
+import { AppError } from './errors/AppError';
 
 const app = express();
 
+app.use(express.json());
+
 app.get('/api/health', (_req, res) => {
   res.status(200).json({ status: 'ok' });
+});
+
+app.use('/api/auth', authRouter);
+
+app.use((err: unknown, _req: Request, res: Response, _next: NextFunction) => {
+  if (err instanceof AppError) {
+    res.status(err.statusCode).json({ error: err.message });
+    return;
+  }
+  res.status(500).json({ error: 'Internal server error' });
 });
 
 export default app;
