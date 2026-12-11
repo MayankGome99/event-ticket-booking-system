@@ -1,0 +1,224 @@
+import { fireEvent, render, screen, waitFor } from '@testing-library/react';
+import userEvent from '@testing-library/user-event';
+import { MemoryRouter, Route, Routes } from 'react-router-dom';
+import { afterEach, describe, expect, it, vi } from 'vitest';
+import { AuthContext, type AuthContextValue } from '../context/useAuth';
+import { AdminEventsPage } from './AdminEventsPage';
+
+const {
+  mockFetchEventsApi,
+  mockCreateEventApi,
+  mockUpdateEventApi,
+  mockDeleteEventApi,
+} = vi.hoisted(() => ({
+  mockFetchEventsApi: vi.fn(),
+  mockCreateEventApi: vi.fn(),
+  mockUpdateEventApi: vi.fn(),
+  mockDeleteEventApi: vi.fn(),
+}));
+
+vi.mock('../api/client', () => ({
+  fetchEventsApi: mockFetchEventsApi,
+  createEventApi: mockCreateEventApi,
+  updateEventApi: mockUpdateEventApi,
+  deleteEventApi: mockDeleteEventApi,
+}));
+
+const adminUser = {
+  id: 1,
+  name: 'System Admin',
+  email: 'admin@eventbooking.com',
+  role: 'ADMIN' as const,
+  created_at: '2026-12-01T00:00:00.000Z',
+};
+
+const regularUser = {
+  id: 2,
+  name: 'Mayank',
+  email: 'mayank@example.com',
+  role: 'USER' as const,
+  created_at: '2026-12-01T00:00:00.000Z',
+};
+
+const sampleEvent = {
+  id: 1,
+  title: 'Rock Night Live',
+  description: 'Outdoor live concert',
+  venue: 'Indore Arena',
+  event_date: '2027-06-15T13:00:00.000Z',
+  total_seats: 100,
+  available_seats: 80,
+  price_cents: 50000,
+  created_at: '2026-12-01T00:00:00.000Z',
+  updated_at: '2026-12-01T00:00:00.000Z',
+};
+
+function renderAdminPage(overrides: Partial<AuthContextValue> = {}) {
+  const value: AuthContextValue = {
+    user: adminUser,
+    loading: false,
+    login: vi.fn(),
+    register: vi.fn(),
+    logout: vi.fn(),
+    ...overrides,
+  };
+
+  return render(
+    <MemoryRouter initialEntries={['/admin']}>
+      <AuthContext.Provider value={value}>
+        <Routes>
+          <Route path="/" element={<div>Home Page</div>} />
+          <Route path="/login" element={<div>Login Page</div>} />
+          <Route path="/admin" element={<AdminEventsPage />} />
+        </Routes>
+      </AuthContext.Provider>
+    </MemoryRouter>
+  );
+}
+
+describe('AdminEventsPage', () => {
+  afterEach(() => {
+    vi.clearAllMocks();
+  });
+
+  it('redirects unauthenticated guests to /login', () => {
+    renderAdminPage({ user: null });
+
+    expect(screen.getByText('Login Page')).toBeInTheDocument();
+  });
+
+  it('redirects regular USER accounts to /', () => {
+    renderAdminPage({ user: regularUser });
+
+    expect(screen.getByText('Home Page')).toBeInTheDocument();
+  });
+
+  it('loads and displays existing events for an ADMIN', async () => {
+    mockFetchEventsApi.mockResolvedValueOnce({ events: [sampleEvent] });
+
+    renderAdminPage();
+
+    expect(await screen.findByText('Rock Night Live')).toBeInTheDocument();
+    expect(screen.getByText(/Indore Arena/)).toBeInTheDocument();
+    expect(screen.getByText(/80 \/ 100/)).toBeInTheDocument();
+  });
+
+  it('creates a new event and adds it to the list', async () => {
+    const user = userEvent.setup();
+    const localDateInput = '2027-07-20T19:00';
+    const expectedIso = new Date(localDateInput).toISOString();
+
+    mockFetchEventsApi.mockResolvedValueOnce({ events: [] });
+    mockCreateEventApi.mockResolvedValueOnce({
+      event: {
+        ...sampleEvent,
+        id: 2,
+        title: 'Indie Music Fest',
+        description: 'Live bands all evening',
+        venue: 'Bhopal Grounds',
+        event_date: expectedIso,
+        total_seats: 200,
+        available_seats: 200,
+        price_cents: 75000,
+      },
+    });
+
+    renderAdminPage();
+    await screen.findByRole('button', { name: 'Create Event' });
+
+    await user.type(screen.getByLabelText('Title'), 'Indie Music Fest');
+    await user.type(screen.getByLabelText('Description'), 'Live bands all evening');
+    await user.type(screen.getByLabelText('Venue'), 'Bhopal Grounds');
+    fireEvent.change(screen.getByLabelText('Date & Time'), {
+      target: { value: localDateInput },
+    });
+    await user.clear(screen.getByLabelText('Total Seats'));
+    await user.type(screen.getByLabelText('Total Seats'), '200');
+    await user.clear(screen.getByLabelText('Price (INR)'));
+    await user.type(screen.getByLabelText('Price (INR)'), '750');
+
+    await user.click(screen.getByRole('button', { name: 'Create Event' }));
+
+    await waitFor(() => {
+      expect(mockCreateEventApi).toHaveBeenCalledWith({
+        title: 'Indie Music Fest',
+        description: 'Live bands all evening',
+        venue: 'Bhopal Grounds',
+        event_date: expectedIso,
+        total_seats: 200,
+        price_cents: 75000,
+      });
+    });
+
+    expect(await screen.findByText('Indie Music Fest')).toBeInTheDocument();
+  });
+
+  it('loads an event into the form on Edit and saves updates', async () => {
+    const user = userEvent.setup();
+
+    mockFetchEventsApi.mockResolvedValueOnce({ events: [sampleEvent] });
+    mockUpdateEventApi.mockResolvedValueOnce({
+      event: {
+        ...sampleEvent,
+        title: 'Rock Night VIP',
+      },
+    });
+
+    renderAdminPage();
+    await screen.findByText('Rock Night Live');
+
+    await user.click(screen.getByRole('button', { name: 'Edit' }));
+
+    const titleInput = screen.getByLabelText('Title');
+    expect(titleInput).toHaveValue('Rock Night Live');
+
+    await user.clear(titleInput);
+    await user.type(titleInput, 'Rock Night VIP');
+    await user.click(screen.getByRole('button', { name: 'Update Event' }));
+
+    await waitFor(() => {
+      expect(mockUpdateEventApi).toHaveBeenCalledWith(
+        1,
+        expect.objectContaining({
+          title: 'Rock Night VIP',
+          venue: 'Indore Arena',
+          total_seats: 100,
+          price_cents: 50000,
+        })
+      );
+    });
+
+    expect(await screen.findByText('Rock Night VIP')).toBeInTheDocument();
+  });
+
+  it('deletes an event and displays an error if deletion is rejected', async () => {
+    const user = userEvent.setup();
+    const secondEvent = { ...sampleEvent, id: 2, title: 'Comedy Show' };
+
+    mockFetchEventsApi.mockResolvedValueOnce({
+      events: [sampleEvent, secondEvent],
+    });
+    mockDeleteEventApi
+      .mockResolvedValueOnce(undefined)
+      .mockRejectedValueOnce(
+        new Error('Cannot delete an event that has existing bookings')
+      );
+
+    renderAdminPage();
+    await screen.findByText('Rock Night Live');
+
+    const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
+    await user.click(deleteButtons[0]);
+
+    await waitFor(() => {
+      expect(mockDeleteEventApi).toHaveBeenCalledWith(1);
+    });
+    expect(screen.queryByText('Rock Night Live')).not.toBeInTheDocument();
+
+    await user.click(screen.getByRole('button', { name: 'Delete' }));
+    expect(
+      await screen.findByText('Cannot delete an event that has existing bookings')
+    ).toBeInTheDocument();
+    expect(screen.getByText('Comedy Show')).toBeInTheDocument();
+  });
+});
