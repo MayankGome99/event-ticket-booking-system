@@ -1,7 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Link, useParams } from 'react-router-dom';
 import { createBookingApi, fetchEventByIdApi } from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import type { EventItem } from '../types/api';
 import { formatEventDate, formatPrice } from '../utils/format';
 

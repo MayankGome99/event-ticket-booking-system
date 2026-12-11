@@ -1,7 +1,7 @@
 import { useEffect, useState } from 'react';
 import { Link, Navigate } from 'react-router-dom';
 import { cancelBookingApi, fetchMyBookingsApi } from '../api/client';
-import { useAuth } from '../context/AuthContext';
+import { useAuth } from '../context/useAuth';
 import type { BookingWithEvent } from '../types/api';
 import { formatEventDate, formatPrice } from '../utils/format';
 
