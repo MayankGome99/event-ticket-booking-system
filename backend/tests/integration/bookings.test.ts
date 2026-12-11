@@ -282,6 +282,33 @@ describe('Bookings API', () => {
     });
 
 
+    it('returns 400 when trying to cancel after the event has started', async () => {
+      const adminToken = await getAdminToken();
+      const userToken = await registerAndGetToken('Mayank', 'mayank@example.com');
+      const eventId = await createSampleEvent(adminToken, 10, 15000);
+
+      const bookRes = await request(app)
+        .post('/api/bookings')
+        .set('Authorization', `Bearer ${userToken}`)
+        .send({ event_id: eventId, seat_count: 2 });
+
+      const bookingId: number = bookRes.body.booking.id;
+
+      await pool.query(
+        `UPDATE events SET event_date = '2020-01-01T10:00:00.000Z' WHERE id = $1`,
+        [eventId]
+      );
+
+      const cancelRes = await request(app)
+        .patch(`/api/bookings/${bookingId}/cancel`)
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(cancelRes.status).toBe(400);
+
+      const eventRes = await request(app).get(`/api/events/${eventId}`);
+      expect(eventRes.body.event.available_seats).toBe(8);
+    });
+
     it('returns 404 when booking does not exist', async () => {
       const userToken = await registerAndGetToken('Mayank', 'mayank@example.com');
 
@@ -293,3 +320,4 @@ describe('Bookings API', () => {
     });
   });
 });
+
