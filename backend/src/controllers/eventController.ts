@@ -1,7 +1,13 @@
 import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AppError } from '../errors/AppError';
-import { createEvent, getEventById, listEvents } from '../services/eventService';
+import {
+  createEvent,
+  deleteEvent,
+  getEventById,
+  listEvents,
+  updateEvent,
+} from '../services/eventService';
 
 const createEventSchema = z.object({
   title: z.string().trim().min(1, 'Title is required').max(200),
@@ -13,6 +19,32 @@ const createEventSchema = z.object({
   total_seats: z.number().int().min(1, 'total_seats must be at least 1'),
   price_cents: z.number().int().min(0, 'price_cents cannot be negative'),
 });
+
+const updateEventSchema = z
+  .object({
+    title: z.string().trim().min(1, 'Title cannot be empty').max(200).optional(),
+    description: z.string().trim().optional(),
+    venue: z.string().trim().min(1, 'Venue cannot be empty').max(200).optional(),
+    event_date: z
+      .string()
+      .refine((val) => !Number.isNaN(Date.parse(val)), 'Valid event_date is required')
+      .optional(),
+    total_seats: z.number().int().min(1, 'total_seats must be at least 1').optional(),
+    price_cents: z.number().int().min(0, 'price_cents cannot be negative').optional(),
+  })
+  .refine((data) => Object.keys(data).length > 0, {
+    message: 'At least one field must be provided to update',
+  });
+
+function parseEventId(req: Request): number {
+  const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
+  const id = Number(rawId);
+
+  if (!Number.isInteger(id) || id <= 0) {
+    throw new AppError('Invalid event ID', 400);
+  }
+  return id;
+}
 
 export async function handleCreateEvent(
   req: Request,
@@ -62,15 +94,46 @@ export async function handleGetEventById(
   next: NextFunction
 ): Promise<void> {
   try {
-    const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
-    const id = Number(rawId);
-
-    if (!Number.isInteger(id) || id <= 0) {
-      throw new AppError('Invalid event ID', 400);
-    }
-
+    const id = parseEventId(req);
     const event = await getEventById(id);
     res.status(200).json({ event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function handleUpdateEvent(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const id = parseEventId(req);
+
+    const parsed = updateEventSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message ?? 'Invalid input',
+      });
+      return;
+    }
+
+    const event = await updateEvent(id, parsed.data);
+    res.status(200).json({ event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function handleDeleteEvent(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const id = parseEventId(req);
+    await deleteEvent(id);
+    res.status(204).send();
   } catch (err) {
     next(err);
   }

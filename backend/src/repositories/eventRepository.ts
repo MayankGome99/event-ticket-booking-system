@@ -24,6 +24,16 @@ export interface CreateEventInput {
   created_by: number;
 }
 
+export interface UpdateEventRowInput {
+  title: string;
+  description: string;
+  venue: string;
+  event_date: string | Date;
+  total_seats: number;
+  available_seats: number;
+  price_cents: number;
+}
+
 export async function insertEvent(input: CreateEventInput): Promise<EventRecord> {
   const result = await pool.query<EventRecord>(
     `INSERT INTO events (
@@ -63,4 +73,39 @@ export async function findEventById(id: number): Promise<EventRecord | null> {
     [id]
   );
   return result.rows[0] ?? null;
+}
+
+export async function updateEventById(
+  id: number,
+  input: UpdateEventRowInput
+): Promise<EventRecord | null> {
+  const result = await pool.query<EventRecord>(
+    `UPDATE events
+     SET title = $1,
+         description = $2,
+         venue = $3,
+         event_date = $4,
+         total_seats = $5,
+         available_seats = $6,
+         price_cents = $7,
+         updated_at = NOW()
+     WHERE id = $8
+     RETURNING *`,
+    [
+      input.title,
+      input.description,
+      input.venue,
+      input.event_date,
+      input.total_seats,
+      input.available_seats,
+      input.price_cents,
+      id,
+    ]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function deleteEventById(id: number): Promise<boolean> {
+  const result = await pool.query('DELETE FROM events WHERE id = $1', [id]);
+  return (result.rowCount ?? 0) > 0;
 }
