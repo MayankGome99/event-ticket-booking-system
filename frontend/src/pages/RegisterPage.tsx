@@ -1,6 +1,19 @@
-import { useState, type FormEvent } from 'react';
+﻿import { useState, type FormEvent } from 'react';
 import { Link, Navigate, useNavigate } from 'react-router-dom';
 import { useAuth } from '../context/useAuth';
+
+function validatePassword(password: string): string | null {
+  if (password.length < 8 || password.length > 20) {
+    return 'Password must be 8 to 20 characters long.';
+  }
+  if (!/[A-Z]/.test(password)) {
+    return 'Password must contain at least one uppercase letter.';
+  }
+  if (!/[^A-Za-z0-9]/.test(password)) {
+    return 'Password must contain at least one special character (e.g. @, #, !, $).';
+  }
+  return null;
+}
 
 export function RegisterPage() {
   const { user, register } = useAuth();
@@ -19,6 +32,13 @@ export function RegisterPage() {
   async function handleSubmit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault();
     setError(null);
+
+    const validationError = validatePassword(password);
+    if (validationError) {
+      setError(validationError);
+      return;
+    }
+
     setSubmitting(true);
 
     try {
@@ -68,17 +88,19 @@ export function RegisterPage() {
         </div>
 
         <div className="form-group">
-          <label htmlFor="register-password">Password (min 8 chars)</label>
+          <label htmlFor="register-password">Password</label>
           <input
             id="register-password"
             type="password"
             className="input"
             value={password}
             onChange={(e) => setPassword(e.target.value)}
-            placeholder="••••••••"
-            minLength={8}
+            placeholder="Example@123"
             required
           />
+          <small className="subtitle">
+            8-20 chars, 1 capital letter (A-Z), and 1 symbol (@, #, !, $).
+          </small>
         </div>
 
         <button type="submit" className="btn btn-primary" disabled={submitting}>

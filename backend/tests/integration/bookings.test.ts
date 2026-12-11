@@ -1,4 +1,4 @@
-import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
+﻿import { describe, it, expect, beforeAll, beforeEach, afterAll } from 'vitest';
 import request from 'supertest';
 import app from '../../src/app';
 import { pool } from '../../src/db/pool';
@@ -18,7 +18,7 @@ async function registerAndGetToken(name: string, email: string): Promise<string>
   const res = await request(app).post('/api/auth/register').send({
     name,
     email,
-    password: 'Password123',
+    password: 'Password@123',
   });
   return res.body.token as string;
 }

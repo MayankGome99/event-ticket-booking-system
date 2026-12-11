@@ -1,4 +1,4 @@
-import type { Request, Response, NextFunction } from 'express';
+﻿import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AppError } from '../errors/AppError';
 import { getCurrentUser, loginUser, registerUser } from '../services/authService';
@@ -6,7 +6,12 @@ import { getCurrentUser, loginUser, registerUser } from '../services/authService
 const registerSchema = z.object({
   name: z.string().trim().min(1, 'Name is required'),
   email: z.string().trim().email('Valid email is required'),
-  password: z.string().min(6, 'Password must be at least 6 characters'),
+  password: z
+    .string()
+    .min(8, 'Password must be 8 to 20 characters long')
+    .max(20, 'Password must be 8 to 20 characters long')
+    .regex(/[A-Z]/, 'Password must contain at least one uppercase letter')
+    .regex(/[^A-Za-z0-9]/, 'Password must contain at least one special character'),
 });
 
 const loginSchema = z.object({
