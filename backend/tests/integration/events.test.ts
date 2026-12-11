@@ -202,6 +202,53 @@ describe('Events API', () => {
       expect(res.status).toBe(404);
     });
 
+    it('locks the event row during update so a concurrent booking is not overwritten', async () => {
+      const adminToken = await getAdminToken();
+
+      const created = await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({ ...sampleEvent, total_seats: 10 });
+
+      const eventId: number = created.body.event.id;
+      const bookingClient = await pool.connect();
+
+      let updateRes;
+      try {
+        await bookingClient.query('BEGIN');
+        await bookingClient.query(
+          'SELECT id FROM events WHERE id = $1 FOR UPDATE',
+          [eventId]
+        );
+        await bookingClient.query(
+          'UPDATE events SET available_seats = available_seats - 4 WHERE id = $1',
+          [eventId]
+        );
+
+        const updatePromise = request(app)
+          .put(`/api/events/${eventId}`)
+          .set('Authorization', `Bearer ${adminToken}`)
+          .send({ total_seats: 12 })
+          .then((res) => res);
+
+        await new Promise((resolve) => setTimeout(resolve, 250));
+        await bookingClient.query('COMMIT');
+
+        updateRes = await updatePromise;
+      } catch (err) {
+        await bookingClient.query('ROLLBACK');
+        throw err;
+      } finally {
+        bookingClient.release();
+      }
+
+      expect(updateRes.status).toBe(200);
+      expect(updateRes.body.event.total_seats).toBe(12);
+      expect(updateRes.body.event.available_seats).toBe(8);
+
+      const eventRes = await request(app).get(`/api/events/${eventId}`);
+      expect(eventRes.body.event.available_seats).toBe(8);
+    });
     it('returns 400 when update payload has invalid values', async () => {
       const adminToken = await getAdminToken();
 
@@ -277,6 +324,9 @@ describe('Events API', () => {
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
+      
     });
   });
 });
+
+
