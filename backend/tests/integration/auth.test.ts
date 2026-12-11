@@ -119,4 +119,42 @@ describe('Auth API', () => {
       expect(res.status).toBe(400);
     });
   });
+
+  describe('GET /api/auth/me', () => {
+    it('returns 200 and current user details when given a valid Bearer token', async () => {
+      const registerRes = await request(app).post('/api/auth/register').send({
+        name: 'Mayank',
+        email: 'mayank@example.com',
+        password: 'Password123',
+      });
+
+      const token: string = registerRes.body.token;
+
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', `Bearer ${token}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.user).toMatchObject({
+        name: 'Mayank',
+        email: 'mayank@example.com',
+        role: 'USER',
+      });
+      expect(res.body.user.password_hash).toBeUndefined();
+    });
+
+    it('returns 401 when Authorization header is missing', async () => {
+      const res = await request(app).get('/api/auth/me');
+
+      expect(res.status).toBe(401);
+    });
+
+    it('returns 401 when token is invalid or tampered with', async () => {
+      const res = await request(app)
+        .get('/api/auth/me')
+        .set('Authorization', 'Bearer invalid.tampered.token');
+
+      expect(res.status).toBe(401);
+    });
+  });
 });
