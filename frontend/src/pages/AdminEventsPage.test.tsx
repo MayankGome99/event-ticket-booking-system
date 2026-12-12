@@ -237,7 +237,7 @@ describe('AdminEventsPage', () => {
     expect(await screen.findByText(/100 \/ 120 seats/)).toBeInTheDocument();
   });
 
-  it('deletes an event and displays an error if deletion is rejected', async () => {
+  it('requires confirmation before deleting and displays an error if deletion is rejected', async () => {
     const user = userEvent.setup();
     const secondEvent = {
       ...sampleEvent,
@@ -261,12 +261,19 @@ describe('AdminEventsPage', () => {
     const deleteButtons = screen.getAllByRole('button', { name: 'Delete' });
     await user.click(deleteButtons[0]);
 
+    expect(screen.getByRole('dialog')).toBeInTheDocument();
+    expect(mockDeleteEventApi).not.toHaveBeenCalled();
+
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
     await waitFor(() => {
       expect(mockDeleteEventApi).toHaveBeenCalledWith(1);
     });
     expect(screen.queryByText('Rock Night Live')).not.toBeInTheDocument();
 
     await user.click(screen.getByRole('button', { name: 'Delete' }));
+    await user.click(screen.getByRole('button', { name: 'Confirm Delete' }));
+
     expect(
       await screen.findByText('Cannot delete an event that has existing bookings')
     ).toBeInTheDocument();

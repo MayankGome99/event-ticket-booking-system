@@ -42,6 +42,9 @@ export function AdminEventsPage() {
   const [priceInr, setPriceInr] = useState('500');
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [confirmDeleteEvent, setConfirmDeleteEvent] = useState<EventItem | null>(
+    null
+  );
   const [seatInputs, setSeatInputs] = useState<Record<number, string>>({});
   const [addingSeatsId, setAddingSeatsId] = useState<number | null>(null);
 
@@ -194,6 +197,7 @@ export function AdminEventsPage() {
       setError(err instanceof Error ? err.message : 'Failed to delete event');
     } finally {
       setDeletingId(null);
+      setConfirmDeleteEvent(null);
     }
   }
 
@@ -408,7 +412,7 @@ export function AdminEventsPage() {
                       type="button"
                       className="btn btn-danger"
                       disabled={deletingId === event.id}
-                      onClick={() => handleDelete(event.id)}
+                      onClick={() => setConfirmDeleteEvent(event)}
                     >
                       {deletingId === event.id ? 'Deleting...' : 'Delete'}
                     </button>
@@ -419,6 +423,49 @@ export function AdminEventsPage() {
           </div>
         )}
       </section>
+
+      {confirmDeleteEvent && (
+        <div
+          className="fixed inset-0 z-50 flex items-center justify-center bg-slate-900/50 p-4"
+          role="dialog"
+          aria-modal="true"
+          aria-labelledby="delete-modal-title"
+        >
+          <div className="card stack w-full max-w-md">
+            <h2
+              id="delete-modal-title"
+              className="text-lg font-bold text-slate-900"
+            >
+              Delete Event
+            </h2>
+            <p className="text-sm text-slate-600">
+              Are you sure you want to delete{' '}
+              <strong>{confirmDeleteEvent.name}</strong> (
+              {confirmDeleteEvent.event_code})? This action cannot be undone.
+            </p>
+            <div className="row justify-end">
+              <button
+                type="button"
+                className="btn btn-secondary"
+                disabled={deletingId === confirmDeleteEvent.id}
+                onClick={() => setConfirmDeleteEvent(null)}
+              >
+                Cancel
+              </button>
+              <button
+                type="button"
+                className="btn btn-danger"
+                disabled={deletingId === confirmDeleteEvent.id}
+                onClick={() => handleDelete(confirmDeleteEvent.id)}
+              >
+                {deletingId === confirmDeleteEvent.id
+                  ? 'Deleting...'
+                  : 'Confirm Delete'}
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
     </section>
   );
 }
