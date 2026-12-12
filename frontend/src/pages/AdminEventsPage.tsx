@@ -153,9 +153,9 @@ export function AdminEventsPage() {
   }
 
   async function handleAddSeats(event: EventItem) {
-    const raw = seatInputs[event.id] ?? '10';
+    const raw = (seatInputs[event.id] ?? '').trim();
     const seatsToAdd = Number(raw);
-    if (!Number.isInteger(seatsToAdd) || seatsToAdd <= 0) {
+    if (!raw || !Number.isInteger(seatsToAdd) || seatsToAdd <= 0) {
       setError('Please enter a valid positive number of seats to add.');
       return;
     }
@@ -169,7 +169,7 @@ export function AdminEventsPage() {
       setEvents((prev) =>
         prev.map((item) => (item.id === event.id ? res.event : item))
       );
-      setSeatInputs((prev) => ({ ...prev, [event.id]: '10' }));
+      setSeatInputs((prev) => ({ ...prev, [event.id]: '' }));
       setNotice(`Added ${seatsToAdd} seats to ${event.name}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to add seats');
@@ -366,7 +366,7 @@ export function AdminEventsPage() {
                   </div>
 
                   <span className="badge badge-confirmed">
-                    {event.available_seats} / {event.total_seats} seats
+                    {event.available_seats} / {event.total_seats} seats available
                   </span>
                 </div>
 
@@ -377,10 +377,11 @@ export function AdminEventsPage() {
                     <input
                       type="number"
                       aria-label={`Seats to add for ${event.name}`}
+                      placeholder="+ Seats"
                       className="input"
-                      style={{ width: '90px' }}
+                      style={{ width: '96px' }}
                       min={1}
-                      value={seatInputs[event.id] ?? '10'}
+                      value={seatInputs[event.id] ?? ''}
                       onChange={(e) =>
                         setSeatInputs((prev) => ({
                           ...prev,
