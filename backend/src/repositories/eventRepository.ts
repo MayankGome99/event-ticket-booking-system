@@ -43,8 +43,14 @@ export interface UpdateEventRowInput {
 
 export interface EventFilters {
   search?: string | undefined;
+  name?: string | undefined;
+  venue?: string | undefined;
   category?: string | undefined;
   date?: string | undefined;
+  startDate?: string | undefined;
+  endDate?: string | undefined;
+  minPrice?: number | undefined;
+  maxPrice?: number | undefined;
 }
 
 export async function insertEvent(input: CreateEventInput): Promise<EventRecord> {
@@ -88,6 +94,16 @@ export async function findAllEvents(
     );
   }
 
+  if (filters.name) {
+    params.push(`%${filters.name}%`);
+    conditions.push(`name ILIKE $${params.length}`);
+  }
+
+  if (filters.venue) {
+    params.push(`%${filters.venue}%`);
+    conditions.push(`venue ILIKE $${params.length}`);
+  }
+
   if (filters.category) {
     params.push(filters.category);
     conditions.push(`LOWER(category) = LOWER($${params.length})`);
@@ -98,6 +114,26 @@ export async function findAllEvents(
     conditions.push(
       `DATE(event_date AT TIME ZONE 'UTC') = $${params.length}::date`
     );
+  }
+
+  if (filters.startDate) {
+    params.push(filters.startDate);
+    conditions.push(`event_date >= $${params.length}::timestamptz`);
+  }
+
+  if (filters.endDate) {
+    params.push(filters.endDate);
+    conditions.push(`event_date <= $${params.length}::timestamptz`);
+  }
+
+  if (filters.minPrice !== undefined) {
+    params.push(filters.minPrice);
+    conditions.push(`price_cents >= $${params.length}`);
+  }
+
+  if (filters.maxPrice !== undefined) {
+    params.push(filters.maxPrice);
+    conditions.push(`price_cents <= $${params.length}`);
   }
 
   const sql = `

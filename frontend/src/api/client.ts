@@ -128,8 +128,8 @@ export function addEventSeatsApi(
   id: number,
   seats: number
 ): Promise<{ event: EventItem }> {
-  return request<{ event: EventItem }>(`/events/${id}/seats`, {
-    method: 'PATCH',
+  return request<{ event: EventItem }>(`/events/${id}/add-seats`, {
+    method: 'POST',
     body: JSON.stringify({ seats }),
   });
 }

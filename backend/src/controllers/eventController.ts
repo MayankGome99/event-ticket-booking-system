@@ -51,13 +51,30 @@ const optionalNonEmptyString = z
   .optional()
   .transform((val) => (val && val.length > 0 ? val : undefined));
 
+const optionalPrice = z.preprocess((val) => {
+  if (val === undefined || val === null || val === '') return undefined;
+  const num = Number(val);
+  return Number.isNaN(num) ? val : num;
+}, z.number().int().min(0).optional());
+
+const optionalDateFilter = optionalNonEmptyString.refine(
+  (val) => val === undefined || !Number.isNaN(Date.parse(val)),
+  'Invalid date filter'
+);
+
 const listEventsQuerySchema = z.object({
   search: optionalNonEmptyString,
+  name: optionalNonEmptyString,
+  venue: optionalNonEmptyString,
   category: optionalNonEmptyString,
   date: optionalNonEmptyString.refine(
     (val) => val === undefined || /^\d{4}-\d{2}-\d{2}$/.test(val),
     'date must be in YYYY-MM-DD format'
   ),
+  startDate: optionalDateFilter,
+  endDate: optionalDateFilter,
+  minPrice: optionalPrice,
+  maxPrice: optionalPrice,
 });
 
 function parseEventId(req: Request): number {
@@ -113,11 +130,7 @@ export async function handleListEvents(
       return;
     }
 
-    const events = await listEvents({
-      search: parsed.data.search,
-      category: parsed.data.category,
-      date: parsed.data.date,
-    });
+    const events = await listEvents(parsed.data);
     res.status(200).json({ events });
   } catch (err) {
     next(err);
