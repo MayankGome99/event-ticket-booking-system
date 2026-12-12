@@ -42,13 +42,16 @@ const regularUser = {
 
 const sampleEvent = {
   id: 1,
-  title: 'Rock Night Live',
+  event_code: 'ROCK-001',
+  name: 'Rock Night Live',
+  category: 'Concert',
   description: 'Outdoor live concert',
   venue: 'Indore Arena',
   event_date: '2027-06-15T13:00:00.000Z',
   total_seats: 100,
   available_seats: 80,
   price_cents: 50000,
+  created_by: 1,
   created_at: '2026-12-01T00:00:00.000Z',
   updated_at: '2026-12-01T00:00:00.000Z',
 };
@@ -99,6 +102,8 @@ describe('AdminEventsPage', () => {
     renderAdminPage();
 
     expect(await screen.findByText('Rock Night Live')).toBeInTheDocument();
+    expect(screen.getByText(/ROCK-001/)).toBeInTheDocument();
+    expect(screen.getByText(/Concert/)).toBeInTheDocument();
     expect(screen.getByText(/Indore Arena/)).toBeInTheDocument();
     expect(screen.getByText(/80 \/ 100/)).toBeInTheDocument();
   });
@@ -113,7 +118,9 @@ describe('AdminEventsPage', () => {
       event: {
         ...sampleEvent,
         id: 2,
-        title: 'Indie Music Fest',
+        event_code: 'INDIE-02',
+        name: 'Indie Music Fest',
+        category: 'Festival',
         description: 'Live bands all evening',
         venue: 'Bhopal Grounds',
         event_date: expectedIso,
@@ -126,7 +133,9 @@ describe('AdminEventsPage', () => {
     renderAdminPage();
     await screen.findByRole('button', { name: 'Create Event' });
 
-    await user.type(screen.getByLabelText('Title'), 'Indie Music Fest');
+    await user.type(screen.getByLabelText('Event Code'), 'INDIE-02');
+    await user.type(screen.getByLabelText('Name'), 'Indie Music Fest');
+    await user.type(screen.getByLabelText('Category'), 'Festival');
     await user.type(screen.getByLabelText('Description'), 'Live bands all evening');
     await user.type(screen.getByLabelText('Venue'), 'Bhopal Grounds');
     fireEvent.change(screen.getByLabelText('Date & Time'), {
@@ -141,7 +150,9 @@ describe('AdminEventsPage', () => {
 
     await waitFor(() => {
       expect(mockCreateEventApi).toHaveBeenCalledWith({
-        title: 'Indie Music Fest',
+        event_code: 'INDIE-02',
+        name: 'Indie Music Fest',
+        category: 'Festival',
         description: 'Live bands all evening',
         venue: 'Bhopal Grounds',
         event_date: expectedIso,
@@ -160,7 +171,7 @@ describe('AdminEventsPage', () => {
     mockUpdateEventApi.mockResolvedValueOnce({
       event: {
         ...sampleEvent,
-        title: 'Rock Night VIP',
+        name: 'Rock Night VIP',
       },
     });
 
@@ -169,18 +180,23 @@ describe('AdminEventsPage', () => {
 
     await user.click(screen.getByRole('button', { name: 'Edit' }));
 
-    const titleInput = screen.getByLabelText('Title');
-    expect(titleInput).toHaveValue('Rock Night Live');
+    expect(screen.getByLabelText('Event Code')).toHaveValue('ROCK-001');
+    expect(screen.getByLabelText('Category')).toHaveValue('Concert');
 
-    await user.clear(titleInput);
-    await user.type(titleInput, 'Rock Night VIP');
+    const nameInput = screen.getByLabelText('Name');
+    expect(nameInput).toHaveValue('Rock Night Live');
+
+    await user.clear(nameInput);
+    await user.type(nameInput, 'Rock Night VIP');
     await user.click(screen.getByRole('button', { name: 'Update Event' }));
 
     await waitFor(() => {
       expect(mockUpdateEventApi).toHaveBeenCalledWith(
         1,
         expect.objectContaining({
-          title: 'Rock Night VIP',
+          event_code: 'ROCK-001',
+          name: 'Rock Night VIP',
+          category: 'Concert',
           venue: 'Indore Arena',
           total_seats: 100,
           price_cents: 50000,
@@ -193,7 +209,12 @@ describe('AdminEventsPage', () => {
 
   it('deletes an event and displays an error if deletion is rejected', async () => {
     const user = userEvent.setup();
-    const secondEvent = { ...sampleEvent, id: 2, title: 'Comedy Show' };
+    const secondEvent = {
+      ...sampleEvent,
+      id: 2,
+      event_code: 'CMDY-02',
+      name: 'Comedy Show',
+    };
 
     mockFetchEventsApi.mockResolvedValueOnce({
       events: [sampleEvent, secondEvent],
