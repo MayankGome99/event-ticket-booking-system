@@ -114,8 +114,8 @@ export function AdminEventsPage() {
     setNotice(null);
 
     const parsedDate = new Date(eventDate);
-    if (Number.isNaN(parsedDate.getTime())) {
-      setError('Please select a valid event date and time.');
+    if (Number.isNaN(parsedDate.getTime()) || parsedDate.getFullYear() > 9999) {
+      setError('Please select a valid 4-digit year event date and time.');
       return;
     }
 
@@ -280,6 +280,8 @@ export function AdminEventsPage() {
               id="event-date"
               type="datetime-local"
               className="input"
+              min="2026-01-01T00:00"
+              max="9999-12-31T23:59"
               value={eventDate}
               onChange={(e) => setEventDate(e.target.value)}
               required
