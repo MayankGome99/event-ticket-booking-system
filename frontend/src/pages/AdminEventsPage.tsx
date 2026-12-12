@@ -31,7 +31,9 @@ export function AdminEventsPage() {
   const [notice, setNotice] = useState<string | null>(null);
 
   const [editingId, setEditingId] = useState<number | null>(null);
-  const [title, setTitle] = useState('');
+  const [eventCode, setEventCode] = useState('');
+  const [name, setName] = useState('');
+  const [category, setCategory] = useState('');
   const [description, setDescription] = useState('');
   const [venue, setVenue] = useState('');
   const [eventDate, setEventDate] = useState('');
@@ -79,7 +81,9 @@ export function AdminEventsPage() {
 
   function resetForm() {
     setEditingId(null);
-    setTitle('');
+    setEventCode('');
+    setName('');
+    setCategory('');
     setDescription('');
     setVenue('');
     setEventDate('');
@@ -91,7 +95,9 @@ export function AdminEventsPage() {
     setError(null);
     setNotice(null);
     setEditingId(event.id);
-    setTitle(event.title);
+    setEventCode(event.event_code);
+    setName(event.name);
+    setCategory(event.category);
     setDescription(event.description ?? '');
     setVenue(event.venue);
     setEventDate(toDateTimeLocalValue(event.event_date));
@@ -111,7 +117,9 @@ export function AdminEventsPage() {
     }
 
     const payload = {
-      title: title.trim(),
+      event_code: eventCode.trim(),
+      name: name.trim(),
+      category: category.trim(),
       description: description.trim(),
       venue: venue.trim(),
       event_date: parsedDate.toISOString(),
@@ -174,14 +182,42 @@ export function AdminEventsPage() {
         <h2>{editingId !== null ? 'Edit Event' : 'Create New Event'}</h2>
 
         <form className="stack" onSubmit={handleSubmit}>
+          <div className="row">
+            <div className="form-group" style={{ flex: 1 }}>
+              <label htmlFor="event-code">Event Code</label>
+              <input
+                id="event-code"
+                type="text"
+                className="input"
+                placeholder="e.g. ROCK-001"
+                value={eventCode}
+                onChange={(e) => setEventCode(e.target.value)}
+                required
+              />
+            </div>
+
+            <div className="form-group" style={{ flex: 1 }}>
+              <label htmlFor="event-category">Category</label>
+              <input
+                id="event-category"
+                type="text"
+                className="input"
+                placeholder="e.g. Concert"
+                value={category}
+                onChange={(e) => setCategory(e.target.value)}
+                required
+              />
+            </div>
+          </div>
+
           <div className="form-group">
-            <label htmlFor="event-title">Title</label>
+            <label htmlFor="event-name">Name</label>
             <input
-              id="event-title"
+              id="event-name"
               type="text"
               className="input"
-              value={title}
-              onChange={(e) => setTitle(e.target.value)}
+              value={name}
+              onChange={(e) => setName(e.target.value)}
               required
             />
           </div>
@@ -291,8 +327,9 @@ export function AdminEventsPage() {
               <article key={event.id} className="card stack">
                 <div className="row-between">
                   <div>
-                    <h3>{event.title}</h3>
+                    <h3>{event.name}</h3>
                     <p className="subtitle">
+                      {event.event_code} &middot; {event.category} &middot;{' '}
                       {event.venue} &middot; {formatEventDate(event.event_date)}
                     </p>
                   </div>

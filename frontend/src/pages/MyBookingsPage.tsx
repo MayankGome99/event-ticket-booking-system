@@ -118,7 +118,7 @@ export function MyBookingsPage() {
                         to={`/events/${booking.event_id}`}
                         className="link-text"
                       >
-                        {booking.event_title}
+                      {booking.event_name}
                       </Link>
                     </h2>
                     <p className="subtitle">

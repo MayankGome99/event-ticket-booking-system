@@ -13,7 +13,9 @@ export interface AuthResponse {
 
 export interface EventItem {
   id: number;
-  title: string;
+  event_code: string;
+  name: string;
+  category: string;
   description: string;
   venue: string;
   event_date: string;
@@ -26,7 +28,9 @@ export interface EventItem {
 }
 
 export interface CreateEventPayload {
-  title: string;
+  event_code: string;
+  name: string;
+  category: string;
   description: string;
   venue: string;
   event_date: string;
@@ -47,7 +51,7 @@ export interface Booking {
 }
 
 export interface BookingWithEvent extends Booking {
-  event_title: string;
+  event_name: string;
   event_venue: string;
   event_date: string;
 }

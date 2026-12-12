@@ -119,7 +119,12 @@ export function EventDetailPage() {
 
       <article className="card stack">
         <div className="row-between">
-          <h1 className="page-title">{event.title}</h1>
+          <div>
+            <p className="subtitle">
+              {event.event_code} &middot; {event.category}
+            </p>
+            <h1 className="page-title">{event.name}</h1>
+          </div>
           <span
             className={`badge ${soldOut ? 'badge-soldout' : 'badge-confirmed'}`}
           >
