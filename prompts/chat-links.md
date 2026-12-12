@@ -1,3 +1,3 @@
 gemini chat link 
 
-https://share.gemini.google/8Xuegfmh89pX
+https://share.gemini.google/1SpmDJov5I1W
