@@ -1,6 +1,7 @@
 import { useEffect, useState, type FormEvent } from 'react';
 import { Navigate } from 'react-router-dom';
 import {
+  addEventSeatsApi,
   createEventApi,
   deleteEventApi,
   fetchEventsApi,
@@ -41,6 +42,8 @@ export function AdminEventsPage() {
   const [priceInr, setPriceInr] = useState('500');
   const [submitting, setSubmitting] = useState(false);
   const [deletingId, setDeletingId] = useState<number | null>(null);
+  const [seatInputs, setSeatInputs] = useState<Record<number, string>>({});
+  const [addingSeatsId, setAddingSeatsId] = useState<number | null>(null);
 
   useEffect(() => {
     if (!isAdmin) {
@@ -146,6 +149,32 @@ export function AdminEventsPage() {
       setError(err instanceof Error ? err.message : 'Failed to save event');
     } finally {
       setSubmitting(false);
+    }
+  }
+
+  async function handleAddSeats(event: EventItem) {
+    const raw = seatInputs[event.id] ?? '10';
+    const seatsToAdd = Number(raw);
+    if (!Number.isInteger(seatsToAdd) || seatsToAdd <= 0) {
+      setError('Please enter a valid positive number of seats to add.');
+      return;
+    }
+
+    setError(null);
+    setNotice(null);
+    setAddingSeatsId(event.id);
+
+    try {
+      const res = await addEventSeatsApi(event.id, seatsToAdd);
+      setEvents((prev) =>
+        prev.map((item) => (item.id === event.id ? res.event : item))
+      );
+      setSeatInputs((prev) => ({ ...prev, [event.id]: '10' }));
+      setNotice(`Added ${seatsToAdd} seats to ${event.name}.`);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to add seats');
+    } finally {
+      setAddingSeatsId(null);
     }
   }
 
@@ -343,6 +372,28 @@ export function AdminEventsPage() {
                   <strong>{formatPrice(event.price_cents)} / seat</strong>
 
                   <div className="row">
+                    <input
+                      type="number"
+                      aria-label={`Seats to add for ${event.name}`}
+                      className="input"
+                      style={{ width: '90px' }}
+                      min={1}
+                      value={seatInputs[event.id] ?? '10'}
+                      onChange={(e) =>
+                        setSeatInputs((prev) => ({
+                          ...prev,
+                          [event.id]: e.target.value,
+                        }))
+                      }
+                    />
+                    <button
+                      type="button"
+                      className="btn btn-secondary"
+                      disabled={addingSeatsId === event.id}
+                      onClick={() => handleAddSeats(event)}
+                    >
+                      {addingSeatsId === event.id ? 'Adding...' : 'Add Seats'}
+                    </button>
                     <button
                       type="button"
                       className="btn btn-secondary"

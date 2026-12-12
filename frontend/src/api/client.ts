@@ -13,6 +13,12 @@ const API_BASE =
 
 const TOKEN_KEY = 'etbs_token';
 
+export interface EventQueryFilters {
+  search?: string | undefined;
+  category?: string | undefined;
+  date?: string | undefined;
+}
+
 export function getStoredToken(): string | null {
   return localStorage.getItem(TOKEN_KEY);
 }
@@ -78,8 +84,21 @@ export function fetchMeApi(): Promise<{ user: User }> {
 }
 
 // Events
-export function fetchEventsApi(): Promise<{ events: EventItem[] }> {
-  return request<{ events: EventItem[] }>('/events');
+export function fetchEventsApi(
+  filters?: EventQueryFilters
+): Promise<{ events: EventItem[] }> {
+  const params = new URLSearchParams();
+  if (filters?.search?.trim()) {
+    params.set('search', filters.search.trim());
+  }
+  if (filters?.category?.trim()) {
+    params.set('category', filters.category.trim());
+  }
+  if (filters?.date?.trim()) {
+    params.set('date', filters.date.trim());
+  }
+  const query = params.toString();
+  return request<{ events: EventItem[] }>(query ? `/events?${query}` : '/events');
 }
 
 export function fetchEventByIdApi(id: number): Promise<{ event: EventItem }> {
@@ -102,6 +121,16 @@ export function updateEventApi(
   return request<{ event: EventItem }>(`/events/${id}`, {
     method: 'PUT',
     body: JSON.stringify(payload),
+  });
+}
+
+export function addEventSeatsApi(
+  id: number,
+  seats: number
+): Promise<{ event: EventItem }> {
+  return request<{ event: EventItem }>(`/events/${id}/seats`, {
+    method: 'PATCH',
+    body: JSON.stringify({ seats }),
   });
 }
 

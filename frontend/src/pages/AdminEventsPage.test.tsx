@@ -9,11 +9,13 @@ const {
   mockFetchEventsApi,
   mockCreateEventApi,
   mockUpdateEventApi,
+  mockAddEventSeatsApi,
   mockDeleteEventApi,
 } = vi.hoisted(() => ({
   mockFetchEventsApi: vi.fn(),
   mockCreateEventApi: vi.fn(),
   mockUpdateEventApi: vi.fn(),
+  mockAddEventSeatsApi: vi.fn(),
   mockDeleteEventApi: vi.fn(),
 }));
 
@@ -21,6 +23,7 @@ vi.mock('../api/client', () => ({
   fetchEventsApi: mockFetchEventsApi,
   createEventApi: mockCreateEventApi,
   updateEventApi: mockUpdateEventApi,
+  addEventSeatsApi: mockAddEventSeatsApi,
   deleteEventApi: mockDeleteEventApi,
 }));
 
@@ -205,6 +208,33 @@ describe('AdminEventsPage', () => {
     });
 
     expect(await screen.findByText('Rock Night VIP')).toBeInTheDocument();
+  });
+
+  it('adds extra seats to an existing event', async () => {
+    const user = userEvent.setup();
+
+    mockFetchEventsApi.mockResolvedValueOnce({ events: [sampleEvent] });
+    mockAddEventSeatsApi.mockResolvedValueOnce({
+      event: {
+        ...sampleEvent,
+        total_seats: 120,
+        available_seats: 100,
+      },
+    });
+
+    renderAdminPage();
+    await screen.findByText('Rock Night Live');
+
+    const seatsInput = screen.getByLabelText('Seats to add for Rock Night Live');
+    await user.clear(seatsInput);
+    await user.type(seatsInput, '20');
+    await user.click(screen.getByRole('button', { name: 'Add Seats' }));
+
+    await waitFor(() => {
+      expect(mockAddEventSeatsApi).toHaveBeenCalledWith(1, 20);
+    });
+
+    expect(await screen.findByText(/100 \/ 120 seats/)).toBeInTheDocument();
   });
 
   it('deletes an event and displays an error if deletion is rejected', async () => {
