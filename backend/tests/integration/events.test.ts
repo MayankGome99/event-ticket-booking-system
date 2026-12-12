@@ -530,6 +530,42 @@ describe('Events API', () => {
         .set('Authorization', `Bearer ${adminToken}`);
 
       expect(res.status).toBe(404);
+        describe('GET /api/events/search', () => {
+    it('searches events by name, venue, category, date range, and price range', async () => {
+      const adminToken = await getAdminToken();
+      const userToken = await getUserToken();
+
+      await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send(sampleEvent); // 2027-03-15, price 49900, Indore Arena, Concert
+
+      await request(app)
+        .post('/api/events')
+        .set('Authorization', `Bearer ${adminToken}`)
+        .send({
+          event_code: 'TECH-002',
+          name: 'React & Node Summit',
+          category: 'Conference',
+          description: 'Developer conference',
+          venue: 'Bhopal Convention Center',
+          event_date: '2027-05-10T10:00:00.000Z',
+          total_seats: 200,
+          price_cents: 99900,
+        });
+
+      const res = await request(app)
+        .get(
+          '/api/events/search?name=Summit&venue=Bhopal&category=Conference&startDate=2027-05-01&endDate=2027-05-31&minPrice=50000&maxPrice=120000'
+        )
+        .set('Authorization', `Bearer ${userToken}`);
+
+      expect(res.status).toBe(200);
+      expect(res.body.events).toHaveLength(1);
+      expect(res.body.events[0].event_code).toBe('TECH-002');
+    });
+  });
+
     });
   });
 });
