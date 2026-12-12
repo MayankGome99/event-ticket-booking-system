@@ -163,7 +163,9 @@ export function EventsPage() {
       ) : (
         <div className="grid">
           {events.map((event) => {
+            const hasStarted = new Date(event.event_date).getTime() <= Date.now();
             const soldOut = event.available_seats === 0;
+            const bookingClosed = hasStarted || soldOut;
 
             return (
               <article key={event.id} className="card stack">
@@ -172,16 +174,18 @@ export function EventsPage() {
                     <p className="subtitle">
                       {event.event_code} &middot; {event.category}
                     </p>
-                    <h2>{event.name}</h2>
+                    <h2 className="text-lg font-semibold text-slate-900">{event.name}</h2>
                   </div>
                   <span
                     className={`badge ${
-                      soldOut ? 'badge-soldout' : 'badge-confirmed'
+                      bookingClosed ? 'badge-soldout' : 'badge-confirmed'
                     }`}
                   >
-                    {soldOut
-                      ? 'SOLD OUT'
-                      : `${event.available_seats} / ${event.total_seats} left`}
+                    {hasStarted
+                      ? 'EVENT STARTED'
+                      : soldOut
+                        ? 'SOLD OUT'
+                        : `${event.available_seats} / ${event.total_seats} left`}
                   </span>
                 </div>
 
@@ -189,7 +193,7 @@ export function EventsPage() {
                   <p className="subtitle">{event.description}</p>
                 )}
 
-                <div className="stack" style={{ gap: '0.25rem' }}>
+                <div className="stack gap-1 text-sm text-slate-700">
                   <p>
                     <strong>Venue:</strong> {event.venue}
                   </p>
@@ -198,13 +202,13 @@ export function EventsPage() {
                   </p>
                 </div>
 
-                <div className="row-between" style={{ marginTop: 'auto' }}>
+                <div className="row-between mt-auto">
                   <strong>{formatPrice(event.price_cents)} / seat</strong>
                   <Link
                     to={`/events/${event.id}`}
-                    className={`btn ${soldOut ? 'btn-secondary' : 'btn-primary'}`}
+                    className={`btn ${bookingClosed ? 'btn-secondary' : 'btn-primary'}`}
                   >
-                    {soldOut ? 'View Details' : 'Book Tickets'}
+                    {bookingClosed ? 'View Details' : 'Book Tickets'}
                   </Link>
                 </div>
               </article>

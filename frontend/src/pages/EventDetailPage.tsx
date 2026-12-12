@@ -106,6 +106,7 @@ export function EventDetailPage() {
     );
   }
 
+  const hasStarted = new Date(event.event_date).getTime() <= Date.now();
   const soldOut = event.available_seats === 0;
   const totalPriceCents = event.price_cents * seatCount;
 
@@ -126,17 +127,21 @@ export function EventDetailPage() {
             <h1 className="page-title">{event.name}</h1>
           </div>
           <span
-            className={`badge ${soldOut ? 'badge-soldout' : 'badge-confirmed'}`}
+            className={`badge ${
+              hasStarted || soldOut ? 'badge-soldout' : 'badge-confirmed'
+            }`}
           >
-            {soldOut
-              ? 'SOLD OUT'
-              : `${event.available_seats} of ${event.total_seats} seats available`}
+            {hasStarted
+              ? 'EVENT STARTED'
+              : soldOut
+                ? 'SOLD OUT'
+                : `${event.available_seats} of ${event.total_seats} seats available`}
           </span>
         </div>
 
-        {event.description && <p>{event.description}</p>}
+        {event.description && <p className="text-slate-700">{event.description}</p>}
 
-        <div className="stack" style={{ gap: '0.35rem' }}>
+        <div className="stack gap-1.5 text-sm text-slate-700">
           <p>
             <strong>Venue:</strong> {event.venue}
           </p>
@@ -150,7 +155,7 @@ export function EventDetailPage() {
       </article>
 
       <section className="card stack">
-        <h2>Reserve Tickets</h2>
+        <h2 className="text-lg font-semibold text-slate-900">Reserve Tickets</h2>
 
         {bookingError && <div className="alert alert-error">{bookingError}</div>}
         {bookingSuccess && (
@@ -162,7 +167,11 @@ export function EventDetailPage() {
           </div>
         )}
 
-        {soldOut ? (
+        {hasStarted ? (
+          <p className="subtitle">
+            Booking is closed because this event has already started.
+          </p>
+        ) : soldOut ? (
           <p className="subtitle">This event is currently sold out.</p>
         ) : !user ? (
           <p className="subtitle">
@@ -178,7 +187,7 @@ export function EventDetailPage() {
           </p>
         ) : (
           <form className="stack" onSubmit={handleBook}>
-            <div className="form-group" style={{ maxWidth: '200px' }}>
+            <div className="form-group max-w-48">
               <label htmlFor="seat-count">Number of seats</label>
               <input
                 id="seat-count"
@@ -194,7 +203,7 @@ export function EventDetailPage() {
               />
             </div>
 
-            <p>
+            <p className="text-sm text-slate-800">
               <strong>Total:</strong> {formatPrice(totalPriceCents)}
             </p>
 
