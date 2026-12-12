@@ -41,6 +41,12 @@ export interface UpdateEventRowInput {
   price_cents: number;
 }
 
+export interface EventFilters {
+  search?: string | undefined;
+  category?: string | undefined;
+  date?: string | undefined;
+}
+
 export async function insertEvent(input: CreateEventInput): Promise<EventRecord> {
   const result = await pool.query<EventRecord>(
     `INSERT INTO events (
@@ -69,10 +75,39 @@ export async function insertEvent(input: CreateEventInput): Promise<EventRecord>
   return event;
 }
 
-export async function findAllEvents(): Promise<EventRecord[]> {
-  const result = await pool.query<EventRecord>(
-    'SELECT * FROM events ORDER BY event_date ASC, id ASC'
-  );
+export async function findAllEvents(
+  filters: EventFilters = {}
+): Promise<EventRecord[]> {
+  const conditions: string[] = ['event_date > NOW()'];
+  const params: unknown[] = [];
+
+  if (filters.search) {
+    params.push(`%${filters.search}%`);
+    conditions.push(
+      `(name ILIKE $${params.length} OR venue ILIKE $${params.length} OR event_code ILIKE $${params.length})`
+    );
+  }
+
+  if (filters.category) {
+    params.push(filters.category);
+    conditions.push(`LOWER(category) = LOWER($${params.length})`);
+  }
+
+  if (filters.date) {
+    params.push(filters.date);
+    conditions.push(
+      `DATE(event_date AT TIME ZONE 'UTC') = $${params.length}::date`
+    );
+  }
+
+  const sql = `
+    SELECT *
+    FROM events
+    WHERE ${conditions.join(' AND ')}
+    ORDER BY event_date ASC, id ASC
+  `;
+
+  const result = await pool.query<EventRecord>(sql, params);
   return result.rows;
 }
 
@@ -126,6 +161,22 @@ export async function updateEventById(
       input.price_cents,
       id,
     ]
+  );
+  return result.rows[0] ?? null;
+}
+
+export async function addSeatsToEventById(
+  id: number,
+  seatsToAdd: number
+): Promise<EventRecord | null> {
+  const result = await pool.query<EventRecord>(
+    `UPDATE events
+     SET total_seats = total_seats + $1,
+         available_seats = available_seats + $1,
+         updated_at = NOW()
+     WHERE id = $2
+     RETURNING *`,
+    [seatsToAdd, id]
   );
   return result.rows[0] ?? null;
 }

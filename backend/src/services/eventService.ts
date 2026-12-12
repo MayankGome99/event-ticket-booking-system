@@ -1,6 +1,7 @@
 import { pool } from '../db/pool';
 import { AppError } from '../errors/AppError';
 import {
+  addSeatsToEventById,
   deleteEventById,
   findAllEvents,
   findEventById,
@@ -8,6 +9,7 @@ import {
   insertEvent,
   updateEventById,
   type CreateEventInput,
+  type EventFilters,
   type EventRecord,
 } from '../repositories/eventRepository';
 
@@ -50,8 +52,10 @@ export async function createEvent(input: CreateEventInput): Promise<EventRecord>
   }
 }
 
-export async function listEvents(): Promise<EventRecord[]> {
-  return findAllEvents();
+export async function listEvents(
+  filters: EventFilters = {}
+): Promise<EventRecord[]> {
+  return findAllEvents(filters);
 }
 
 export async function getEventById(id: number): Promise<EventRecord> {
@@ -119,6 +123,21 @@ export async function updateEvent(
   } finally {
     client.release();
   }
+}
+
+export async function addSeatsToEvent(
+  id: number,
+  seats: number
+): Promise<EventRecord> {
+  if (!Number.isInteger(seats) || seats <= 0) {
+    throw new AppError('seats must be a positive integer', 400);
+  }
+
+  const updated = await addSeatsToEventById(id, seats);
+  if (!updated) {
+    throw new AppError('Event not found', 404);
+  }
+  return updated;
 }
 
 export async function deleteEvent(id: number): Promise<void> {

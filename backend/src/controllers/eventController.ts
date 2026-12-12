@@ -2,6 +2,7 @@ import type { Request, Response, NextFunction } from 'express';
 import { z } from 'zod';
 import { AppError } from '../errors/AppError';
 import {
+  addSeatsToEvent,
   createEvent,
   deleteEvent,
   getEventById,
@@ -39,6 +40,25 @@ const updateEventSchema = z
   .refine((data) => Object.keys(data).length > 0, {
     message: 'At least one field must be provided to update',
   });
+
+const addSeatsSchema = z.object({
+  seats: z.number().int().min(1, 'seats must be at least 1'),
+});
+
+const optionalNonEmptyString = z
+  .string()
+  .trim()
+  .optional()
+  .transform((val) => (val && val.length > 0 ? val : undefined));
+
+const listEventsQuerySchema = z.object({
+  search: optionalNonEmptyString,
+  category: optionalNonEmptyString,
+  date: optionalNonEmptyString.refine(
+    (val) => val === undefined || /^\d{4}-\d{2}-\d{2}$/.test(val),
+    'date must be in YYYY-MM-DD format'
+  ),
+});
 
 function parseEventId(req: Request): number {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
@@ -80,12 +100,24 @@ export async function handleCreateEvent(
 }
 
 export async function handleListEvents(
-  _req: Request,
+  req: Request,
   res: Response,
   next: NextFunction
 ): Promise<void> {
   try {
-    const events = await listEvents();
+    const parsed = listEventsQuerySchema.safeParse(req.query);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message ?? 'Invalid query parameters',
+      });
+      return;
+    }
+
+    const events = await listEvents({
+      search: parsed.data.search,
+      category: parsed.data.category,
+      date: parsed.data.date,
+    });
     res.status(200).json({ events });
   } catch (err) {
     next(err);
@@ -123,6 +155,29 @@ export async function handleUpdateEvent(
     }
 
     const event = await updateEvent(id, parsed.data);
+    res.status(200).json({ event });
+  } catch (err) {
+    next(err);
+  }
+}
+
+export async function handleAddSeats(
+  req: Request,
+  res: Response,
+  next: NextFunction
+): Promise<void> {
+  try {
+    const id = parseEventId(req);
+
+    const parsed = addSeatsSchema.safeParse(req.body);
+    if (!parsed.success) {
+      res.status(400).json({
+        error: parsed.error.issues[0]?.message ?? 'Invalid input',
+      });
+      return;
+    }
+
+    const event = await addSeatsToEvent(id, parsed.data.seats);
     res.status(200).json({ event });
   } catch (err) {
     next(err);
