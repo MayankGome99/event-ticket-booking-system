@@ -167,8 +167,8 @@ Both suites also run on every push in GitHub Actions (`.github/workflows/ci.yml`
 - All chat history is in the `prompts/` folder.
 
 **Reflection**
-[Write 3–5 sentences in your own words. For example: what AI made faster, where it was wrong or too generic and you changed it, what you learned about row locking and TDD, and what you would do differently next time.]
-
+Vs code and this language was new for me but i tried my best and ai using was easy and good but it also made errors and i had to double check with different ai 
+but i tried my best
 ---
 
 ## Project Structure
