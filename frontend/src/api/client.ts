@@ -114,11 +114,11 @@ export function deleteEventApi(id: number): Promise<void> {
 // Bookings
 export function createBookingApi(
   event_id: number,
-  seat_count: number
+  tickets: number
 ): Promise<{ booking: Booking }> {
-  return request<{ booking: Booking }>('/bookings', {
+  return request<{ booking: Booking }>(`/events/${event_id}/book`, {
     method: 'POST',
-    body: JSON.stringify({ event_id, seat_count }),
+    body: JSON.stringify({ tickets }),
   });
 }
 
@@ -128,6 +128,6 @@ export function fetchMyBookingsApi(): Promise<{ bookings: BookingWithEvent[] }> 
 
 export function cancelBookingApi(id: number): Promise<{ booking: Booking }> {
   return request<{ booking: Booking }>(`/bookings/${id}/cancel`, {
-    method: 'PATCH',
+    method: 'POST',
   });
 }

@@ -8,16 +8,15 @@ import {
 } from '../services/bookingService';
 
 const createBookingSchema = z.object({
-  event_id: z.number().int().positive('Valid event_id is required'),
-  seat_count: z.number().int().min(1, 'seat_count must be at least 1'),
+  tickets: z.number().int().min(1, 'tickets must be at least 1'),
 });
 
-function parseBookingId(req: Request): number {
+function parsePositiveId(req: Request, label: string): number {
   const rawId = Array.isArray(req.params.id) ? req.params.id[0] : req.params.id;
   const id = Number(rawId);
 
   if (!Number.isInteger(id) || id <= 0) {
-    throw new AppError('Invalid booking ID', 400);
+    throw new AppError(`Invalid ${label}`, 400);
   }
   return id;
 }
@@ -32,6 +31,8 @@ export async function handleCreateBooking(
       throw new AppError('Unauthorized', 401);
     }
 
+    const eventId = parsePositiveId(req, 'event ID');
+
     const parsed = createBookingSchema.safeParse(req.body);
     if (!parsed.success) {
       res.status(400).json({
@@ -40,8 +41,11 @@ export async function handleCreateBooking(
       return;
     }
 
-    const { event_id, seat_count } = parsed.data;
-    const booking = await createBooking(req.user.userId, event_id, seat_count);
+    const booking = await createBooking(
+      req.user.userId,
+      eventId,
+      parsed.data.tickets
+    );
     res.status(201).json({ booking });
   } catch (err) {
     next(err);
@@ -75,7 +79,7 @@ export async function handleCancelBooking(
       throw new AppError('Unauthorized', 401);
     }
 
-    const bookingId = parseBookingId(req);
+    const bookingId = parsePositiveId(req, 'booking ID');
     const booking = await cancelBooking(req.user.userId, bookingId);
     res.status(200).json({ booking });
   } catch (err) {

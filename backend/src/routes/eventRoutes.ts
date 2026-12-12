@@ -1,4 +1,5 @@
 import { Router } from 'express';
+import { handleCreateBooking } from '../controllers/bookingController';
 import {
   handleCreateEvent,
   handleDeleteEvent,
@@ -12,6 +13,7 @@ const eventRouter = Router();
 
 eventRouter.get('/', handleListEvents);
 eventRouter.get('/:id', handleGetEventById);
+eventRouter.post('/:id/book', authenticate, handleCreateBooking);
 eventRouter.post('/', authenticate, requireAdmin, handleCreateEvent);
 eventRouter.put('/:id', authenticate, requireAdmin, handleUpdateEvent);
 eventRouter.delete('/:id', authenticate, requireAdmin, handleDeleteEvent);
